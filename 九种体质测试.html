@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
+    <title>中医体质 · 实名管理</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif;
+            background: #f2f6ee;
+            color: #1f3a1f;
+            padding: 20px 16px 40px;
+            min-height: 100vh;
+        }
+        .container { max-width: 900px; margin: 0 auto; }
+        .card {
+            background: white;
+            border-radius: 32px;
+            padding: 24px 22px;
+            box-shadow: 0 10px 22px rgba(70, 90, 60, 0.1);
+            border: 1px solid #d4e2cc;
+            margin-bottom: 25px;
+        }
+        h1 { font-size: 2.2rem; font-weight: 350; color: #285c28; letter-spacing: 1px; margin-bottom: 8px; }
+        .sub { color: #3e603e; margin-bottom: 30px; font-size: 1rem; background: #deecd5; padding: 8px 18px; border-radius: 40px; display: inline-block; }
+        .flex-row { display: flex; gap: 20px; flex-wrap: wrap; align-items: center; }
+        .btn {
+            background: white; border: 1px solid #7fa87f; padding: 14px 34px; border-radius: 50px;
+            font-size: 1.1rem; font-weight: 500; cursor: pointer; transition: 0.15s;
+            color: #1f4a1f; box-shadow: 0 4px 8px rgba(0,20,0,0.02);
+        }
+        .btn-primary {
+            background: #4f7b4f; border-color: #326232; color: white;
+            box-shadow: 0 8px 16px rgba(60, 100, 60, 0.25);
+        }
+        .btn-primary:hover { background: #406a40; transform: scale(0.98); }
+        .btn-small { padding: 10px 24px; font-size: 1rem; }
+        .input-field {
+            padding: 15px 22px; border: 2px solid #c7ddc0; border-radius: 50px;
+            font-size: 1.1rem; width: 250px; background: #fafff8;
+        }
+        .badge { background: #527f52; color: white; border-radius: 50px; padding: 5px 18px; font-size: 0.9rem; }
+        .error { color: #b14623; font-weight: 500; margin-top: 8px; }
+        .success { color: #2f6b2f; }
+        .view { display: none; }
+        .view.active { display: block; }
+        .user-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; background: #e2eedb; padding: 14px 22px; border-radius: 40px; }
+        .user-header span { font-weight: 600; color: #1f511f; }
+        .logout-btn { background: transparent; border: 1px solid #6e8f6e; padding: 6px 18px; border-radius: 30px; cursor: pointer; }
+        .result-item { background: #f4faf0; border-radius: 28px; padding: 16px; margin-bottom: 15px; border-left: 12px solid #90b690; cursor: pointer; transition: 0.1s; }
+        .result-item:hover { background: #e1f0da; }
+        .score-mini { display: flex; gap: 12px; flex-wrap: wrap; font-size: 0.9rem; color: #364e36; }
+        .modal-advice { background: white; border-radius: 36px; padding: 24px; margin-top: 20px; border: 2px solid #b2d2a8; }
+        hr { border: 1px solid #c6ddbc; margin: 20px 0; }
+        .section-title { font-size: 1.7rem; font-weight: 350; margin-bottom: 20px; border-left: 8px solid #779d77; padding-left: 18px; }
+        .flex-between { display: flex; justify-content: space-between; align-items: center; }
+        .date-note { color: #3f603f; font-size: 0.85rem; }
+        .admin-list { max-height: 500px; overflow-y: auto; }
+        #passwordGroup { margin-top: 15px; transition: all 0.2s; }
+    </style>
+</head>
+<body>
+<div class="container" id="app">
+
+    <!-- 登录视图 (密码700419不显示在界面) -->
+    <div id="loginView" class="view active">
+        <div class="card" style="text-align: center; max-width: 550px; margin: 40px auto;">
+            <h1>🌿 体质辨识·实名版</h1>
+            <div class="sub">客户任意登录 · 管理员专用密码</div>
+            <div style="margin: 40px 0 10px;">
+                <input type="text" id="loginUsername" class="input-field" placeholder="真实姓名" style="width: 80%; max-width: 300px;">
+            </div>
+            <!-- 密码输入框 (管理员时显示) -->
+            <div id="passwordGroup" style="display: none; margin-bottom: 20px;">
+                <input type="password" id="loginPassword" class="input-field" placeholder="管理员密码" style="width: 80%; max-width: 300px;">
+            </div>
+            <div style="margin: 20px 0; display: flex; gap: 30px; justify-content: center;">
+                <label><input type="radio" name="role" value="client" checked> 客户</label>
+                <label><input type="radio" name="role" value="admin"> 管理员</label>
+            </div>
+            <button class="btn btn-primary" id="loginBtn" style="width: 200px;">登录 / 注册</button>
+            <div id="loginMessage" class="error" style="margin-top: 20px;"></div>
+            <div style="margin-top: 40px; font-size: 0.9rem; color: #597359;">⚡ 客户任意姓名登录，管理员需输入密码</div>
+        </div>
+    </div>
+
+    <!-- 客户视图 (问卷) -->
+    <div id="clientView" class="view">
+        <div class="user-header">
+            <span>👤 <span id="clientName"></span> (客户)</span>
+            <button class="logout-btn" id="clientLogout">登出</button>
+        </div>
+        <h2 class="section-title">九种体质自测</h2>
+        <!-- 问卷容器 动态生成 -->
+        <div id="questionsContainer"></div>
+        <div style="display: flex; gap: 20px; margin: 30px 0;">
+            <button class="btn" id="clientResetBtn">↺ 重置</button>
+            <button class="btn btn-primary" id="clientSubmitBtn">提交并查看结果</button>
+        </div>
+        <!-- 客户自己的结果展示区 -->
+        <div id="clientResultPanel" class="card" style="display: none;"></div>
+    </div>
+
+    <!-- 管理员视图 -->
+    <div id="adminView" class="view">
+        <div class="user-header">
+            <span>👥 管理员 <span id="adminName"></span></span>
+            <button class="logout-btn" id="adminLogout">登出</button>
+        </div>
+        <h2 class="section-title">所有用户测试记录</h2>
+        <div id="userResultList" class="admin-list"></div>
+        <div id="adminDetailPanel" class="modal-advice" style="display: none;"></div>
+    </div>
+</div>
+
+<script>
+(function() {
+    // ---------- 存储 keys ----------
+    const STORAGE_USERS = 'tcm_users';
+    const STORAGE_RESULTS = 'tcm_results';
+    const STORAGE_CURRENT = 'tcm_currentUser';
+
+    // 管理员固定密码 (不在界面显示)
+    const ADMIN_PASSWORD = '700419';
+
+    // ---------- 初始化存储 ----------
+    if (!localStorage.getItem(STORAGE_USERS)) {
+        localStorage.setItem(STORAGE_USERS, JSON.stringify([]));
+    }
+    if (!localStorage.getItem(STORAGE_RESULTS)) {
+        localStorage.setItem(STORAGE_RESULTS, JSON.stringify([]));
+    }
+
+    // ---------- 九种体质定义 (题目沿用之前的) ----------
+    const constitutions = [
+        { id: 'pinghe', name: '平和质', color: '#5c8c5c',
+          questions: [
+            "您精力充沛吗？",
+            "您容易疲乏吗？*",
+            "您说话声音低弱无力吗？*",
+            "您感到闷闷不乐、情绪低沉吗？*",
+            "您比一般人耐受不了寒冷（冬天的寒冷，夏天的冷空调、电扇等）吗？*",
+            "您能适应外界自然和社会环境的变化吗？",
+            "您容易失眠吗？*",
+            "您容易忘事（健忘）吗？*"
+          ],
+          reverse: [1,2,3,4,6,7],
+          diet_do: "饮食有节制，粗细搭配，不要常吃过冷过热或不干净的食物。",
+          diet_dont: "避免暴饮暴食、偏食；少食垃圾食品。",
+          living_do: "规律作息，劳逸结合，顺应四时。",
+          living_dont: "长期熬夜、过度放纵。",
+          exercise_do: "多样化运动，保持活力，如散步、太极、慢跑。",
+          exercise_dont: "避免运动过量导致损伤。"
+        },
+        { id: 'qixu', name: '气虚质', color: '#b5a87e',
+          questions: [
+            "您容易疲乏吗？","您容易气短（呼吸短促，接不上气）吗？","您容易心慌吗？",
+            "您容易头晕或站起时晕眩吗？","您比别人容易患感冒吗？","您喜欢安静、懒得说话吗？",
+            "您说话声音低弱无力吗？","您活动量稍大就容易出虚汗吗？"
+          ],
+          reverse: [],
+          diet_do: "多吃益气健脾食物：山药、小米、土豆、鸡肉、大枣、黄芪炖鸡。",
+          diet_dont: "少食空心菜、生萝卜、槟榔、浓茶等耗气之品。",
+          living_do: "睡午觉，注意保暖腹部和后背。",
+          living_dont: "熬夜、过度说话、劳累过度。",
+          exercise_do: "散步、八段锦、太极拳，以微汗为度。",
+          exercise_dont: "剧烈运动、大汗淋漓。"
+        },
+        { id: 'yangxu', name: '阳虚质', color: '#98a9c0',
+          questions: [
+            "您手脚发凉吗？","您胃脘部、背部或腰膝部怕冷吗？","您感到怕冷、衣服比别人穿得多吗？",
+            "您比一般人耐受不了寒冷（冬天的寒冷，夏天的冷空调、电扇等）吗？",
+            "您比别人容易患感冒吗？","您吃（喝）凉的东西会感到不舒服或怕吃（喝）凉的吗？",
+            "您受凉或吃（喝）凉的东西后，容易腹泻（拉肚子）吗？"
+          ],
+          reverse: [],
+          diet_do: "温阳食物：生姜、韭菜、羊肉、桂圆、核桃；晨起姜枣茶。",
+          diet_dont: "冰镇饮料、西瓜、螃蟹、苦瓜等生冷寒凉。",
+          living_do: "晒太阳（尤其后背），热水泡脚，护好腰腹。",
+          living_dont: "冬泳、洗冷水澡、在阴冷处久待。",
+          exercise_do: "慢跑、跳绳、阳光下运动。",
+          exercise_dont: "清晨太冷时外出、过度出汗后受风。"
+        },
+        { id: 'yinxu', name: '阴虚质', color: '#c2a87d',
+          questions: [
+            "您感到手脚心发热吗？","您感觉身体、脸上发热吗？","您皮肤或口唇干吗？",
+            "您口唇的颜色比一般人红吗？","您容易便秘或大便干燥吗？","您面部两颧潮红或偏红吗？",
+            "您感到眼睛干涩吗？","您活动量稍大就容易出虚汗吗？"
+          ],
+          reverse: [],
+          diet_do: "甘凉滋润：梨、银耳、百合、鸭肉、黑芝麻、豆浆。",
+          diet_dont: "烧烤、辣椒、羊肉、狗肉、酒等温燥之品。",
+          living_do: "保证夜间睡眠，保持情绪稳定。",
+          living_dont: "长期熬夜、过度兴奋愤怒。",
+          exercise_do: "游泳、瑜伽、太极拳，避免大汗。",
+          exercise_dont: "桑拿、高温瑜伽、剧烈运动。"
+        },
+        { id: 'tanshi', name: '痰湿质', color: '#b1af7c',
+          questions: [
+            "您感到胸闷或腹部胀满吗？","您感到身体沉重不轻松或不爽快吗？","您腹部肥满松软吗？",
+            "您有额部油脂分泌多的现象吗？","您上眼睑比别人肿（有轻微隆起）吗？",
+            "您嘴里有黏黏的感觉吗？","您平时痰多，特别是咽喉部总有痰堵着吗？",
+            "您舌苔厚腻或有舌苔厚厚的感觉吗？"
+          ],
+          reverse: [],
+          diet_do: "化痰湿：薏米、赤小豆、冬瓜、白萝卜、海带、陈皮泡水。少盐。",
+          diet_dont: "肥肉、甜点、油炸、糯米、生冷瓜果。",
+          living_do: "多晒太阳，住所通风，保持干爽。",
+          living_dont: "久坐不动、睡地板、淋雨不擦干。",
+          exercise_do: "必须坚持出汗运动：快走、慢跑、球类。",
+          exercise_dont: "运动后立刻吹空调、喝冷饮。"
+        },
+        { id: 'shire', name: '湿热质', color: '#c5a062',
+          questions: [
+            "您面部或鼻部有油腻感或者油亮发光吗？",
+            "您脸上容易生痤疮或皮肤容易生疮疖吗？",
+            "您感到口苦或嘴里有异味吗？",
+            "您大便黏滞不爽、有解不尽的感觉吗？",
+            "您小便时尿道有发热感、尿色浓（深）吗？",
+            "您带下色黄（白带颜色发黄）吗？（女性回答）",
+            "您的阴囊潮湿吗？（男性回答）"
+          ],
+          reverse: [],
+          femaleIdx: [5], maleIdx: [6],
+          diet_do: "清热利湿：绿豆、苦瓜、黄瓜、冬瓜、莲子、绿茶。",
+          diet_dont: "辛辣（辣椒、大蒜）、烧烤、油炸、酒、肥肉。",
+          living_do: "规律作息，避免熬夜，保持大便通畅。",
+          living_dont: "久处湿热环境，穿过紧不透气衣物。",
+          exercise_do: "大强度出汗运动：篮球、长跑、爬山。",
+          exercise_dont: "运动后立刻洗澡、喝冷饮。"
+        },
+        { id: 'xueyu', name: '血瘀质', color: '#a8777a',
+          questions: [
+            "您的皮肤在不知不觉中会出现青紫瘀斑（皮下出血）吗？",
+            "您两颧部有细微血丝吗？","您身体上有哪里疼痛吗？",
+            "您面色晦黯或容易出现褐斑吗？","您容易出现黑眼圈吗？",
+            "您容易忘事（健忘）吗？","您口唇颜色偏黯吗？"
+          ],
+          reverse: [],
+          diet_do: "活血：山楂、黑木耳、洋葱、韭菜、玫瑰花茶、红糖。",
+          diet_dont: "高脂肪、动物内脏、寒凉食物。",
+          living_do: "多拉伸，心情舒畅，泡澡热敷。",
+          living_dont: "久坐不动、穿紧身衣、情绪压抑。",
+          exercise_do: "舞蹈、体操、球类，让气血流动。",
+          exercise_dont: "突然剧烈运动导致受伤。"
+        },
+        { id: 'qiyu', name: '气郁质', color: '#8f8bb0',
+          questions: [
+            "您感到闷闷不乐、情绪低沉吗？","您精神紧张、焦虑不安吗？",
+            "您多愁善感、感情脆弱吗？","您容易感到害怕或受到惊吓吗？",
+            "您胁肋部或乳房胀痛吗？","您无缘无故叹气吗？",
+            "您咽喉部有异物感，且吐之不出、咽之不下吗？"
+          ],
+          reverse: [],
+          diet_do: "行气解郁：萝卜、洋葱、茉莉花茶、玫瑰花茶、茴香。",
+          diet_dont: "咖啡、浓茶、油腻食物。",
+          living_do: "多社交，听欢快音乐，户外活动。",
+          living_dont: "独处闷坐、想太多、睡前看手机。",
+          exercise_do: "团体运动、跳舞、登山喊出来。",
+          exercise_dont: "独自枯燥重复运动。"
+        },
+        { id: 'tebing', name: '特禀质', color: '#9d9bb5',
+          questions: [
+            "您没有感冒也会打喷嚏吗？","您没有感冒也会鼻塞、流鼻涕吗？",
+            "您有因季节变化、温度变化或异味等原因而咳喘的现象吗？",
+            "您容易过敏（药物、食物、气味、花粉、季节交替等）吗？",
+            "您的皮肤容易起荨麻疹（风团、风疹块）吗？",
+            "您的皮肤因过敏出现过紫癜（紫红色瘀点、瘀斑）吗？",
+            "您的皮肤一抓就红，并出现抓痕吗？"
+          ],
+          reverse: [],
+          diet_do: "益气固表：黄芪、大枣、金针菇、山药。",
+          diet_dont: "明确过敏食物；少吃海鲜、辛辣、发物（芒果、笋）。",
+          living_do: "保持家居清洁，勤晒被褥，戴口罩防过敏原。",
+          living_dont: "接触过敏原，熬夜降低免疫力。",
+          exercise_do: "温和运动：慢跑、瑜伽。",
+          exercise_dont: "空气质量差时剧烈运动。"
+        }
+    ];
+
+    // ---------- 全局变量 ----------
+    let currentUser = null; // { username, role }
+    let selectedGender = 'female'; // 默认
+
+    // ---------- 视图切换 ----------
+    const views = {
+        login: document.getElementById('loginView'),
+        client: document.getElementById('clientView'),
+        admin: document.getElementById('adminView')
+    };
+    function showView(viewName) {
+        Object.keys(views).forEach(k => views[k].classList.remove('active'));
+        views[viewName].classList.add('active');
+    }
+
+    // ---------- 密码框显示控制 ----------
+    const roleRadios = document.querySelectorAll('input[name="role"]');
+    const passwordGroup = document.getElementById('passwordGroup');
+    function togglePasswordInput() {
+        const selectedRole = document.querySelector('input[name="role"]:checked').value;
+        if (selectedRole === 'admin') {
+            passwordGroup.style.display = 'block';
+        } else {
+            passwordGroup.style.display = 'none';
+            document.getElementById('loginPassword').value = '';
+        }
+    }
+    roleRadios.forEach(radio => radio.addEventListener('change', togglePasswordInput));
+    togglePasswordInput(); // 初始调用
+
+    // ---------- 登录/注册逻辑 ----------
+    function handleLogin() {
+        const username = document.getElementById('loginUsername').value.trim();
+        const role = document.querySelector('input[name="role"]:checked').value;
+        const passwordInput = document.getElementById('loginPassword').value;
+        const msgDiv = document.getElementById('loginMessage');
+
+        if (!username) {
+            msgDiv.innerText = '请输入姓名';
+            return;
+        }
+
+        // 管理员密码验证
+        if (role === 'admin') {
+            if (passwordInput !== ADMIN_PASSWORD) {  // ADMIN_PASSWORD = '700419' 但不显示在界面
+                msgDiv.innerText = '管理员密码错误';
+                return;
+            }
+        }
+
+        let users = JSON.parse(localStorage.getItem(STORAGE_USERS));
+        let user = users.find(u => u.username === username && u.role === role);
+        if (user) {
+            // 用户存在，直接登录
+        } else {
+            // 创建新用户（客户或管理员均创建）
+            user = { username, role };
+            users.push(user);
+            localStorage.setItem(STORAGE_USERS, JSON.stringify(users));
+        }
+        // 保存当前会话
+        currentUser = user;
+        localStorage.setItem(STORAGE_CURRENT, JSON.stringify(user));
+        msgDiv.innerText = '';
+
+        // 跳转对应视图
+        if (role === 'client') {
+            document.getElementById('clientName').innerText = username;
+            renderClientQuestions();
+            showView('client');
+            document.getElementById('clientResultPanel').style.display = 'none';
+        } else {
+            document.getElementById('adminName').innerText = username;
+            loadAdminResults();
+            showView('admin');
+        }
+    }
+
+    // 登出
+    function logout() {
+        currentUser = null;
+        localStorage.removeItem(STORAGE_CURRENT);
+        showView('login');
+        document.getElementById('loginUsername').value = '';
+        document.getElementById('loginPassword').value = '';
+        document.querySelector('input[name="role"][value="client"]').checked = true;
+        togglePasswordInput();
+    }
+
+    // 检查当前是否有登录会话
+    function restoreSession() {
+        const saved = localStorage.getItem(STORAGE_CURRENT);
+        if (saved) {
+            try {
+                const user = JSON.parse(saved);
+                const users = JSON.parse(localStorage.getItem(STORAGE_USERS)) || [];
+                const valid = users.find(u => u.username === user.username && u.role === user.role);
+                if (valid) {
+                    currentUser = user;
+                    if (user.role === 'client') {
+                        document.getElementById('clientName').innerText = user.username;
+                        renderClientQuestions();
+                        showView('client');
+                    } else {
+                        document.getElementById('adminName').innerText = user.username;
+                        loadAdminResults();
+                        showView('admin');
+                    }
+                } else {
+                    localStorage.removeItem(STORAGE_CURRENT);
+                }
+            } catch (e) { localStorage.removeItem(STORAGE_CURRENT); }
+        }
+    }
+
+    // ---------- 客户问卷渲染 (性别相关) ----------
+    function renderClientQuestions() {
+        const container = document.getElementById('questionsContainer');
+        let html = '';
+        for (let c of constitutions) {
+            html += `<div class="card" data-id="${c.id}">`;
+            html += `<div style="display:flex; gap:8px; align-items:center; margin-bottom:20px;"><h3 style="font-size:1.7rem; font-weight:350;">${c.name}</h3><span class="badge">${c.questions.length}题</span></div>`;
+
+            for (let i = 0; i < c.questions.length; i++) {
+                let qText = c.questions[i];
+                let extraClass = '';
+                if (c.id === 'shire') {
+                    if (i === 5) extraClass = 'female-only';
+                    if (i === 6) extraClass = 'male-only';
+                }
+                html += `<div class="${extraClass}" style="margin-bottom:18px;" data-qid="${c.id}_${i}">`;
+                html += `<div style="font-weight:500; margin-bottom:8px;">${qText}</div>`;
+                html += `<div style="display:flex; flex-wrap:wrap; gap:10px;">`;
+                const name = `${c.id}_${i}`;
+                for (let v = 1; v <= 5; v++) {
+                    const labels = ['没有','很少','有时','经常','总是'];
+                    const checked = (v === 1) ? 'checked' : '';
+                    html += `<label style="background:#f0f7ec; padding:5px 12px; border-radius:36px;"><input type="radio" name="${name}" value="${v}" ${checked} style="accent-color:#4b7b4b;"> ${v} ${labels[v-1]}</label>`;
+                }
+                html += `</div></div>`;
+            }
+            html += `</div>`;
+        }
+        container.innerHTML = html;
+        applyGenderVisibility(selectedGender);
+    }
+
+    function applyGenderVisibility(gender) {
+        document.querySelectorAll('.female-only').forEach(el => el.style.display = gender==='female' ? 'block' : 'none');
+        document.querySelectorAll('.male-only').forEach(el => el.style.display = gender==='male' ? 'block' : 'none');
+    }
+
+    // 客户性别切换监听
+    document.addEventListener('change', function(e) {
+        if (e.target.name === 'clientGender') {
+            selectedGender = e.target.value;
+            applyGenderVisibility(selectedGender);
+        }
+    });
+
+    // 添加性别选择器到客户视图
+    const clientView = document.getElementById('clientView');
+    let genderSelector = document.querySelector('.client-gender-card');
+    if (!genderSelector) {
+        genderSelector = document.createElement('div');
+        genderSelector.className = 'card client-gender-card';
+        genderSelector.style.marginBottom = '20px';
+        genderSelector.innerHTML = `
+            <div style="display:flex; gap:30px; align-items:center;">
+                <span style="font-weight:500;">⚥ 您的性别：</span>
+                <label><input type="radio" name="clientGender" value="female" checked> 女性</label>
+                <label><input type="radio" name="clientGender" value="male"> 男性</label>
+            </div>
+        `;
+        clientView.insertBefore(genderSelector, document.getElementById('questionsContainer'));
+    }
+
+    // ---------- 计算体质 ----------
+    function computeScores(gender) {
+        const results = [];
+        for (let c of constitutions) {
+            let totalRaw = 0;
+            let excluded = new Set();
+            if (c.id === 'shire') {
+                if (gender === 'female') excluded.add(6);
+                else if (gender === 'male') excluded.add(5);
+            }
+            let validCount = c.questions.length - excluded.size;
+
+            for (let i = 0; i < c.questions.length; i++) {
+                if (excluded.has(i)) continue;
+                const name = `${c.id}_${i}`;
+                const radio = document.querySelector(`input[name="${name}"]:checked`);
+                if (!radio) { alert(`请先完成所有题目（${c.name}）`); return null; }
+                let val = parseInt(radio.value,10);
+                if (c.id === 'pinghe' && c.reverse.includes(i)) val = 6 - val;
+                totalRaw += val;
+            }
+            const n = validCount;
+            const convert = ((totalRaw - n) / (n * 4)) * 100;
+            const convertFixed = Math.round(convert * 10) / 10;
+            let status = '';
+            if (c.id === 'pinghe') {
+                // 暂不在这里判定
+            } else {
+                if (convertFixed >= 40) status = '是';
+                else if (convertFixed >= 30) status = '倾向是';
+                else status = '否';
+            }
+            results.push({ id: c.id, name: c.name, convert: convertFixed, status, color: c.color, raw: totalRaw, n });
+        }
+        // 平和质综合判定
+        const ping = results.find(r => r.id === 'pinghe');
+        const others = results.filter(r => r.id !== 'pinghe').map(r => r.convert);
+        if (ping.convert >= 60) {
+            if (others.every(v => v < 30)) ping.status = '是';
+            else if (others.every(v => v < 40)) ping.status = '基本是';
+            else ping.status = '否';
+        } else ping.status = '否';
+        return results;
+    }
+
+    // 获取主要体质显示文本
+    function getMainConstitution(results) {
+        const main = results.filter(r => r.id !== 'pinghe' && r.status === '是').sort((a,b) => b.convert - a.convert);
+        if (main.length) return main[0].name;
+        const ping = results.find(r => r.id === 'pinghe');
+        if (ping.status !== '否') return ping.name + (ping.status==='基本是'?'(基本)':'');
+        const倾向 = results.filter(r => r.id !== 'pinghe' && r.status === '倾向是').sort((a,b) => b.convert - a.convert);
+        return 倾向.length ? 倾向[0].name + '(倾向)' : '平和质';
+    }
+
+    // 保存结果
+    function saveResult(results, main) {
+        const allResults = JSON.parse(localStorage.getItem(STORAGE_RESULTS)) || [];
+        const newEntry = {
+            username: currentUser.username,
+            timestamp: new Date().toISOString(),
+            scores: results,
+            mainConstitution: main
+        };
+        allResults.push(newEntry);
+        localStorage.setItem(STORAGE_RESULTS, JSON.stringify(allResults));
+        return newEntry;
+    }
+
+    // 展示客户自己的结果
+    function displayClientResult(results, main) {
+        const panel = document.getElementById('clientResultPanel');
+        panel.style.display = 'block';
+        let html = `<h3 style="margin-bottom:15px;">您的体质结果 · 主要: ${main}</h3>`;
+        html += `<table style="width:100%; margin-bottom:20px;">`;
+        results.forEach(r => {
+            html += `<tr><td>${r.name}</td><td>${r.convert}分</td><td><strong>${r.status}</strong></td></tr>`;
+        });
+        html += `</table>`;
+
+        const adviceList = results.filter(r => r.status === '是' || r.status === '倾向是' || r.status === '基本是');
+        adviceList.forEach(r => {
+            const c = constitutions.find(cc => cc.id === r.id);
+            if (!c) return;
+            html += `<div style="background:#f4fff0; border-radius:28px; padding:18px; margin-top:20px; border-left:12px solid ${c.color};">`;
+            html += `<h4>${c.name}调理</h4>`;
+            html += `<p><strong>🥗 宜吃</strong>：${c.diet_do}</p>`;
+            html += `<p><strong>🚫 忌吃</strong>：${c.diet_dont}</p>`;
+            html += `<p><strong>🏠 起居</strong>：${c.living_do} / 避免 ${c.living_dont}</p>`;
+            html += `<p><strong>🤸 运动</strong>：${c.exercise_do} / 禁忌 ${c.exercise_dont}</p>`;
+            html += `</div>`;
+        });
+        panel.innerHTML = html;
+    }
+
+    // ---------- 管理员加载所有结果 ----------
+    function loadAdminResults() {
+        const allResults = JSON.parse(localStorage.getItem(STORAGE_RESULTS)) || [];
+        const container = document.getElementById('userResultList');
+        if (allResults.length === 0) {
+            container.innerHTML = '<div class="card">暂无任何测试记录</div>';
+            return;
+        }
+        // 按用户名分组显示最新记录
+        const latestByUser = new Map();
+        allResults.forEach(r => {
+            if (!latestByUser.has(r.username) || new Date(r.timestamp) > new Date(latestByUser.get(r.username).timestamp)) {
+                latestByUser.set(r.username, r);
+            }
+        });
+        let html = '';
+        for (let [username, rec] of latestByUser.entries()) {
+            html += `<div class="result-item" data-username="${username}" onclick="showUserDetail('${username}')">`;
+            html += `<div style="font-weight:600; font-size:1.3rem;">👤 ${username}</div>`;
+            html += `<div class="score-mini">主要：${rec.mainConstitution}  测试：${new Date(rec.timestamp).toLocaleString()}</div>`;
+            html += `</div>`;
+        }
+        container.innerHTML = html;
+    }
+
+    // 管理员查看某个用户详情
+    window.showUserDetail = function(username) {
+        const allResults = JSON.parse(localStorage.getItem(STORAGE_RESULTS)) || [];
+        const userResults = allResults.filter(r => r.username === username).sort((a,b) => new Date(b.timestamp) - new Date(a.timestamp));
+        if (!userResults.length) return;
+        const latest = userResults[0];
+        const panel = document.getElementById('adminDetailPanel');
+        let detailHtml = `<h3>${username} 的最新结果 (${new Date(latest.timestamp).toLocaleString()})</h3>`;
+        detailHtml += `<table style="width:100%; margin:15px 0;"><tr><th>体质</th><th>转化分</th><th>判定</th></tr>`;
+        latest.scores.forEach(s => {
+            detailHtml += `<tr><td>${s.name}</td><td>${s.convert}</td><td>${s.status}</td></tr>`;
+        });
+        detailHtml += `</table>`;
+        detailHtml += `<h4>主要体质：${latest.mainConstitution}</h4>`;
+        const adviceList = latest.scores.filter(r => r.status === '是' || r.status === '倾向是' || r.status === '基本是');
+        adviceList.forEach(r => {
+            const c = constitutions.find(cc => cc.id === r.id);
+            if (!c) return;
+            detailHtml += `<div style="background:#f2fcee; border-radius:20px; padding:15px; margin:15px 0;">`;
+            detailHtml += `<h5>${c.name} 调理</h5>`;
+            detailHtml += `<p>🥗 ${c.diet_do} | 忌 ${c.diet_dont}</p>`;
+            detailHtml += `<p>🏠 ${c.living_do} | 避免 ${c.living_dont}</p>`;
+            detailHtml += `<p>🤸 ${c.exercise_do} | 忌 ${c.exercise_dont}</p>`;
+            detailHtml += `</div>`;
+        });
+        panel.innerHTML = detailHtml;
+        panel.style.display = 'block';
+    };
+
+    // ---------- 事件绑定 ----------
+    document.getElementById('loginBtn').addEventListener('click', handleLogin);
+    document.getElementById('clientLogout').addEventListener('click', logout);
+    document.getElementById('adminLogout').addEventListener('click', logout);
+
+    document.getElementById('clientResetBtn').addEventListener('click', function() {
+        document.querySelectorAll('#clientView input[type="radio"]').forEach(r => { if (r.value === '1') r.checked = true; });
+    });
+
+    document.getElementById('clientSubmitBtn').addEventListener('click', function() {
+        const gender = document.querySelector('input[name="clientGender"]:checked').value;
+        const results = computeScores(gender);
+        if (!results) return;
+        const main = getMainConstitution(results);
+        saveResult(results, main);
+        displayClientResult(results, main);
+    });
+
+    // 初始化恢复会话
+    restoreSession();
+})();
+</script>
+</body>
+</html>
